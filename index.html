@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gold G Miner</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --tg-theme-bg-color: #1c1c1e;
+            --tg-theme-text-color: #ffffff;
+            --tg-theme-button-color: #3390ec;
+            --tg-theme-button-text-color: #ffffff;
+            --tg-theme-secondary-bg-color: #2c2c2e;
+            --gold: #FFD700;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Хедер */
+        .header {
+            padding: 24px 20px;
+            text-align: center;
+            background: var(--tg-theme-secondary-bg-color);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .balance-label { 
+            font-size: 14px; 
+            opacity: 0.6; 
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .balance-value { 
+            font-size: 48px; 
+            font-weight: 800; 
+            color: var(--gold);
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+            margin: 8px 0 0;
+            line-height: 1;
+        }
+
+        /* Контент */
+        .content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card {
+            background: var(--tg-theme-secondary-bg-color);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .card h3 { 
+            margin: 0 0 12px; 
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .card p { 
+            font-size: 14px; 
+            opacity: 0.7; 
+            margin: 0 0 16px;
+            line-height: 1.4;
+        }
+
+        /* Кнопки */
+        .btn {
+            background: var(--tg-theme-button-color);
+            color: var(--tg-theme-button-text-color);
+            border: none;
+            padding: 16px 24px;
+            width: 100%;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:active { 
+            transform: scale(0.98); 
+            opacity: 0.9;
+        }
+
+        .btn:disabled { 
+            opacity: 0.5; 
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+            color: #000;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+        }
+
+        /* Поля ввода */
+        input {
+            width: 100%;
+            padding: 14px 16px;
+            margin-bottom: 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.2);
+            color: var(--tg-theme-text-color);
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+
+        input:focus { 
+            outline: none; 
+            border-color: var(--tg-theme-button-color);
+        }
+
+        input::placeholder {
+            opacity: 0.5;
+        }
+
+        /* Оверлей рекламы */
+        #adOverlay {
+            display: none;
+            position: fixed;
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .ad-spinner {
+            width: 64px;
+            height: 64px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top-color: var(--gold);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 24px;
+        }
+
+        .success-icon {
+            font-size: 72px;
+            color: #4CAF50;
+            display: none;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin-bottom: 24px;
+        }
+
+        .ad-status {
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 8px;
+        }
+
+        .ad-substatus {
+            font-size: 14px;
+            color: rgba(255,255,255,0.6);
+        }
+
+        @keyframes spin { 
+            0% { transform: rotate(0deg); } 
+            100% { transform: rotate(360deg); } 
+        }
+
+        @keyframes popIn { 
+            0% { transform: scale(0); opacity: 0; } 
+            100% { transform: scale(1); opacity: 1; } 
+        }
+
+        /* Уведомления */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: var(--tg-theme-secondary-bg-color);
+            color: var(--tg-theme-text-color);
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 500;
+            opacity: 0;
+            transition: all 0.3s;
+            pointer-events: none;
+            z-index: 2000;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .toast.show { 
+            opacity: 1; 
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* История */
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 14px;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-amount {
+            font-weight: 600;
+            color: var(--gold);
+        }
+
+        .history-date {
+            font-size: 12px;
+            opacity: 0.5;
+            display: block;
+            margin-top: 4px;
+        }
+
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-pending { 
+            background: rgba(255, 165, 0, 0.2); 
+            color: #FFA500; 
+        }
+
+        .status-paid { 
+            background: rgba(76, 175, 80, 0.2); 
+            color: #4CAF50; 
+        }
+
+        .empty-state {
+            opacity: 0.5;
+            font-size: 14px;
+            padding: 20px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="balance-label">Ваш баланс</div>
+        <div class="balance-value"><span id="balance">0.00</span> G</div>
+    </div>
+
+    <div class="content">
+        <!-- Заработок -->
+        <div class="card">
+            <h3>📺 Заработок</h3>
+            <p>Смотрите рекламу и получайте от <b>1.0 до 1.5 G</b> за просмотр</p>
+            <button class="btn btn-gold" id="watchBtn" onclick="startAdProcess()">
+                <span>▶ Смотреть рекламу</span>
+            </button>
+        </div>
+
+        <!-- Вывод -->
+        <div class="card">
+            <h3>💸 Вывод средств</h3>
+            <p>Минимальная сумма: <b>50 G</b><br>Выплата производится вручную администратором</p>
+            <input type="number" id="withdrawAmount" placeholder="Сумма вывода (G)" inputmode="decimal">
+            <input type="text" id="withdrawDetails" placeholder="Карта / USDT / Логин Telegram">
+            <button class="btn" onclick="requestWithdraw()">
+                <span>Заказать выплату</span>
+            </button>
+        </div>
+
+        <!-- История -->
+        <div class="card">
+            <h3>📜 История выплат</h3>
+            <div id="historyList">
+                <div class="empty-state">История пуста</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Оверлей рекламы -->
+    <div id="adOverlay">
+        <div class="ad-spinner" id="adSpinner"></div>
+        <div class="success-icon" id="adSuccess">✅</div>
+        <div class="ad-status" id="adStatus">Загрузка...</div>
+        <div class="ad-substatus" id="adSubStatus">Пожалуйста, не закрывайте приложение</div>
+    </div>
+
+    <div id="toast" class="toast">Уведомление</div>
+
+    <script>
+        // Инициализация Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        // Настройки
+        const MIN_WITHDRAW = 50;
+        const MIN_REWARD = 1.0;
+        const MAX_REWARD = 1.5;
+
+        // Состояние
+        let balance = parseFloat(localStorage.getItem('goldG_balance')) || 0.00;
+
+        // Запуск
+        updateUI();
+        loadHistory();
+
+        // Обновление интерфейса
+        function updateUI() {
+            document.getElementById('balance').innerText = balance.toFixed(2);
+            localStorage.setItem('goldG_balance', balance);
+        }
+
+        // Уведомления
+        function showToast(msg, type = 'info') {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.style.background = type === 'error' ? '#ff4444' : 'var(--tg-theme-secondary-bg-color)';
+            t.classList.add('show');
+            
+            if (type === 'success') {
+                tg.HapticFeedback.notificationOccurred('success');
+            } else if (type === 'error') {
+                tg.HapticFeedback.notificationOccurred('error');
+            } else {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        // === ПРОЦЕСС РЕКЛАМЫ ===
+        function startAdProcess() {
+            const overlay = document.getElementById('adOverlay');
+            const spinner = document.getElementById('adSpinner');
+            const successIcon = document.getElementById('adSuccess');
+            const status = document.getElementById('adStatus');
+            const subStatus = document.getElementById('adSubStatus');
+            const btn = document.getElementById('watchBtn');
+
+            // Блокировка кнопки
+            btn.disabled = true;
+            btn.innerHTML = "⏳ Загрузка...";
+
+            // Показ оверлея
+            overlay.style.display = 'flex';
+            spinner.style.display = 'block';
+            successIcon.style.display = 'none';
+            status.innerText = "Загрузка рекламы...";
+            subStatus.innerText = "Соединение с рекламодателем";
+            status.style.color = "white";
+
+            // Этап 1: Загрузка (2 сек)
+            setTimeout(() => {
+                status.innerText = "Просмотр рекламы";
+                subStatus.innerText = "Осталось секунд: 5";
+                
+                // Этап 2: Таймер просмотра (5 сек)
+                let timeLeft = 5;
+                const timer = setInterval(() => {
+                    timeLeft--;
+                    subStatus.innerText = `Осталось секунд: ${timeLeft}`;
+                    
+                    if (timeLeft <= 0) {
+                        clearInterval(timer);
+                        finishAd();
+                    }
+                }, 1000);
+
+            }, 2000);
+
+            function finishAd() {
+                // Этап 3: Проверка (2 сек)
+                status.innerText = "Проверка просмотра...";
+                subStatus.innerText = "Анализ данных и подтверждение";
+
+                setTimeout(() => {
+                    // Этап 4: Успех
+                    spinner.style.display = 'none';
+                    successIcon.style.display = 'block';
+                    status.innerText = "Успешно!";
+                    status.style.color = "#4CAF50";
+                    subStatus.innerText = "Награда зачислена на баланс";
+
+                    // Начисление (рандом от 1.0 до 1.5)
+                    const reward = (Math.random() * (MAX_REWARD - MIN_REWARD) + MIN_REWARD);
+                    const rewardFixed = Math.floor(reward * 100) / 100; // Округление до 2 знаков
+                    
+                    balance += rewardFixed;
+                    updateUI();
+                    
+                    showToast(`+${rewardFixed.toFixed(2)} G зачислено`, 'success');
+
+                    // Закрытие через 1.5 сек
+                    setTimeout(() => {
+                        overlay.style.display = 'none';
+                        btn.disabled = false;
+                        btn.innerHTML = "<span>▶ Смотреть рекламу</span>";
+                        status.style.color = "white";
+                    }, 1500);
+
+                }, 2000);
+            }
+        }
+
+        // === ЗАПРОС НА ВЫВОД ===
+        function requestWithdraw() {
+            const amountInput = document.getElementById('withdrawAmount').value;
+            const details = document.getElementById('withdrawDetails').value.trim();
+            
+            const amount = parseFloat(amountInput);
+
+            // Валидация
+            if (!amountInput || !details) {
+                showToast("Заполните все поля", 'error');
+                return;
+            }
+
+            if (isNaN(amount) || amount <= 0) {
+                showToast("Введите корректную сумму", 'error');
+                return;
+            }
+
+            if (amount < MIN_WITHDRAW) {
+                showToast(`Минимум для вывода: ${MIN_WITHDRAW} G`, 'error');
+                return;
+            }
+
+            if (amount > balance) {
+                showToast("Недостаточно средств на балансе", 'error');
+                return;
+            }
+
+            // Получаем данные пользователя из Telegram
+            const user = tg.initDataUnsafe?.user;
+            const userId = user?.id || 'Unknown';
+            const username = user?.username || 'Без_юзернейма';
+            const firstName = user?.first_name || 'Пользователь';
+
+            // Списываем баланс сразу
+            balance -= amount;
+            updateUI();
+
+            // Формируем сообщение
+            const message = `
+💰 <b>НОВАЯ ЗАЯВКА НА ВЫВОД!</b>
+
+👤 <b>Пользователь:</b> @${username}
+🆔 <b>ID:</b> <code>${userId}</code>
+💵 <b>Сумма:</b> ${amount.toFixed(2)} G
+💳 <b>Реквизиты:</b> ${details}
+📅 <b>Дата:</b> ${new Date().toLocaleString('ru-RU')}
+            `.trim();
+
+            // Блокируем кнопку на время отправки
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = "⏳ Отправка...";
+
+            // Отправка на сервер (Vercel API)
+            fetch('/api/send', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    text: message,
+                    parse_mode: 'HTML'
+                })
+            })
+            .then(response => {
+                if (response.ok) {
+                    showToast("Заявка отправлена админу!", 'success');
+                    saveHistory(amount, details, 'Ожидает');
+                    
+                    // Очистка полей
+                    document.getElementById('withdrawAmount').value = '';
+                    document.getElementById('withdrawDetails').value = '';
+                } else {
+                    // Ошибка - возвращаем баланс
+                    balance += amount;
+                    updateUI();
+                    showToast("Ошибка отправки. Попробуйте позже", 'error');
+                }
+            })
+            .catch(err => {
+                console.error('Error:', err);
+                balance += amount;
+                updateUI();
+                showToast("Ошибка сети. Проверьте интернет", 'error');
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            });
+        }
+
+        // === ИСТОРИЯ ===
+        function saveHistory(amount, details, status) {
+            let history = JSON.parse(localStorage.getItem('goldG_history') || '[]');
+            
+            history.unshift({ 
+                amount: amount.toFixed(2), 
+                details, 
+                status, 
+                date: new Date().toLocaleDateString('ru-RU'),
+                time: new Date().toLocaleTimeString('ru-RU', {hour: '2-digit', minute:'2-digit'})
+            });
+            
+            // Храним только последние 50 записей
+            if (history.length > 50) history = history.slice(0, 50);
+            
+            localStorage.setItem('goldG_history', JSON.stringify(history));
+            loadHistory();
+        }
+
+        function loadHistory() {
+            const list = document.getElementById('historyList');
+            let history = JSON.parse(localStorage.getItem('goldG_history') || '[]');
+            
+            if (history.length === 0) {
+                list.innerHTML = '<div class="empty-state">История пуста</div>';
+                return;
+            }
+
+            let html = '';
+            history.forEach(item => {
+                const statusClass = item.status === 'Ожидает' ? 'status-pending' : 'status-paid';
+                const statusText = item.status === 'Ожидает' ? '⏳ Ожидает' : '✅ Выплачено';
+                
+                html += `
+                <div class="history-item">
+                    <div>
+                        <span class="history-amount">-${item.amount} G</span>
+                        <span class="history-date">${item.date} ${item.time}</span>
+                    </div>
+                    <span class="status-badge ${statusClass}">${statusText}</span>
+                </div>`;
+            });
+            
+            list.innerHTML = html;
+        }
+
+        // Обработка темы Telegram
+        tg.onEvent('themeChanged', () => {
+            document.documentElement.style.setProperty('--tg-theme-bg-color', tg.themeParams.bg_color);
+            document.documentElement.style.setProperty('--tg-theme-text-color', tg.themeParams.text_color);
+            document.documentElement.style.setProperty('--tg-theme-button-color', tg.themeParams.button_color);
+            document.documentElement.style.setProperty('--tg-theme-button-text-color', tg.themeParams.button_text_color);
+            document.documentElement.style.setProperty('--tg-theme-secondary-bg-color', tg.themeParams.secondary_bg_color);
+        });
+    </script>
+</body>
+</html>
